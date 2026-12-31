@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Kindle Clock</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #ffffff;
+    color: #000000;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+  }
+  .container {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 90%;
+    text-align: center;
+    -webkit-transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%);
+  }
+  #date {
+    font-size: 30px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    color: #333333;
+    margin-bottom: 10px;
+  }
+  #time {
+    font-size: 165px;
+    font-weight: bold;
+    line-height: 0.95;
+    letter-spacing: -4px;
+  }
+  .divider {
+    width: 45%;
+    height: 3px;
+    background-color: #000000;
+    margin: 30px auto;
+  }
+  #weather {
+    font-size: 34px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #222222;
+  }
+  /* 反色清残影样式 */
+  .inverted {
+    background-color: #000000 !important;
+    color: #ffffff !important;
+  }
+  .inverted #date,
+  .inverted #weather {
+    color: #dddddd !important;
+  }
+  .inverted .divider {
+    background-color: #ffffff !important;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div id="date">---, --- --</div>
+    <div id="time">00:00</div>
+    <div class="divider"></div>
+    <div id="weather">--°C  ·  ---</div>
+  </div>
+
+<script>
+  // ===== 城市经纬度配置（默认：广州） =====
+  var LAT = 23.1291;
+  var LON = 113.2644;
+
+  var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  function pad(n) {
+    return n < 10 ? '0' + n : '' + n;
+  }
+
+  // 更新时间与日期（纯本地系统时间，不耗流量）
+  function updateClock() {
+    var now = new Date();
+    var h = pad(now.getHours());
+    var m = pad(now.getMinutes());
+    var dateStr = DAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + pad(now.getDate());
+
+    document.getElementById('time').innerHTML = h + ':' + m;
+    document.getElementById('date').innerHTML = dateStr;
+
+    // 防残影：每逢整点或半点，短暂反色黑白闪刷 2 秒钟
+    if (now.getMinutes() === 0 || now.getMinutes() === 30) {
+      document.body.className = 'inverted';
+      setTimeout(function() {
+        document.body.className = '';
+      }, 2000);
+    }
+  }
+
+  // 将 Open-Meteo 天气代码转为高兼容性黑白气象符号
+  function getWeatherLabel(code) {
+    if (code === 0) return '☀';                  // 晴
+    if (code === 1 || code === 2) return '⛅';   // 多云/局部多云
+    if (code === 3) return '☁';                  // 阴
+    if (code === 45 || code === 48) return '≡';  // 雾（高兼容性符号）
+    if (code >= 51 && code <= 57) return '☂';    // 毛毛雨
+    if (code >= 61 && code <= 67) return '☔';   // 雨
+    if (code >= 71 && code <= 77) return '❄';    // 雪
+    if (code >= 80 && code <= 82) return '☔';   // 阵雨
+    if (code >= 95) return '⚡';                 // 雷暴
+    return '?';
+  }
+
+  // 获取天气数据（每 30 分钟联网请求一次）
+  function updateWeather() {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT +
+              '&longitude=' + LON +
+              '&current=temperature_2m,relative_humidity_2m,weather_code&timezone=auto';
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState === 4 && xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          var cur = data.current;
+          var temp = Math.round(cur.temperature_2m);
+          var hum = Math.round(cur.relative_humidity_2m);
+          var label = getWeatherLabel(cur.weather_code);
+          document.getElementById('weather').innerHTML =
+            label + ' ' + temp + '°C  ·  ' + hum + '%';
+        } catch (e) {
+          // 解析失败时保持原显示，不破坏界面
+        }
+      }
+    };
+    xhr.send();
+  }
+
+  // 初始化
+  updateClock();
+  updateWeather();
+
+  // 对齐到下一分钟 0 秒开始走时
+  var now = new Date();
+  var delay = (60 - now.getSeconds()) * 1000;
+  setTimeout(function() {
+    updateClock();
+    setInterval(updateClock, 60000);
+  }, delay);
+
+  // 每 30 分钟刷新一次天气（1800000 毫秒）
+  setInterval(updateWeather, 1800000);
+</script>
+</body>
+</html>
