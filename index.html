@@ -26,7 +26,7 @@
     transform: translate(-50%, -50%);
   }
 
-  /* 隐藏切换热区：扩大冒号的点击面积，防止在 Kindle 上点不准 */
+  /* 隐藏切换热区 */
   .colon {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -64,7 +64,7 @@
     display: inline-block;
     padding: 0 14px;
     position: relative;
-    top: -12px; /* 往上微调，让冒号视觉上垂直居中 */
+    top: -12px;
   }
   .theme-minimal .divider {
     width: 45%;
@@ -141,6 +141,15 @@
     color: #333333;
   }
 
+  /* 天气 SVG 图标对齐 */
+  .w-icon {
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 8px;
+    position: relative;
+    top: -2px;
+  }
+
   /* ===== 反色清残影样式（整点/半点闪刷） ===== */
   .inverted {
     background-color: #000000 !important;
@@ -153,6 +162,12 @@
   }
   .inverted .divider {
     background-color: #ffffff !important;
+  }
+  .inverted .w-stroke {
+    stroke: #ffffff !important;
+  }
+  .inverted .w-fill {
+    fill: #ffffff !important;
   }
   .theme-flip.inverted .flip-card {
     background-color: #ffffff !important;
@@ -206,19 +221,26 @@
     return n < 10 ? '0' + n : '' + n;
   }
 
+  // 强制获取北京时间（UTC+8），避免 Kindle 时区错误
+  function getBeijingDate() {
+    var now = new Date();
+    var utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+    return new Date(utcMs + (8 * 3600000));
+  }
+
   // 更新时钟与日期
   function updateClock() {
-    var now = new Date();
-    var h = pad(now.getHours());
-    var m = pad(now.getMinutes());
-    var dateStr = DAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + pad(now.getDate());
+    var bj = getBeijingDate();
+    var h = pad(bj.getHours());
+    var m = pad(bj.getMinutes());
+    var dateStr = DAYS[bj.getDay()] + ', ' + MONTHS[bj.getMonth()] + ' ' + pad(bj.getDate());
 
     document.getElementById('hour').innerHTML = h;
     document.getElementById('minute').innerHTML = m;
     document.getElementById('date').innerHTML = dateStr;
 
     // 防残影：每逢整点或半点，短暂反色黑白闪刷 2 秒钟
-    if (now.getMinutes() === 0 || now.getMinutes() === 30) {
+    if (bj.getMinutes() === 0 || bj.getMinutes() === 30) {
       applyTheme(currentTheme, true);
       setTimeout(function() {
         applyTheme(currentTheme, false);
@@ -226,18 +248,38 @@
     }
   }
 
-  // 天气符号转换
-  function getWeatherLabel(code) {
-    if (code === 0) return '☀';
-    if (code === 1 || code === 2) return '⛅';
-    if (code === 3) return '☁';
-    if (code === 45 || code === 48) return '≡';
-    if (code >= 51 && code <= 57) return '☂';
-    if (code >= 61 && code <= 67) return '☔';
-    if (code >= 71 && code <= 77) return '❄';
-    if (code >= 80 && code <= 82) return '☔';
-    if (code >= 95) return '⚡';
-    return '?';
+  // 100% 兼容 Kindle 的黑白 SVG 天气图标
+  function getWeatherIcon(code) {
+    var base = '<svg class="w-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none">';
+    if (code === 0) {
+      // 晴
+      return base + '<circle class="w-stroke" cx="12" cy="12" r="4.5" stroke="#111" stroke-width="2"/><path class="w-stroke" d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+    if (code === 1 || code === 2) {
+      // 多云
+      return base + '<circle class="w-stroke" cx="9" cy="8" r="3" stroke="#111" stroke-width="1.8"/><path class="w-stroke" d="M7.5 18h9a3.5 3.5 0 0 0 .5-6.9A4.5 4.5 0 0 0 8.5 12a3 3 0 0 0-1 6z" stroke="#111" stroke-width="2" fill="#fff"/></svg>';
+    }
+    if (code === 3) {
+      // 阴
+      return base + '<path class="w-stroke" d="M6.5 17h11a3.5 3.5 0 0 0 .5-6.9A5 5 0 0 0 8.3 9.2 3.5 3.5 0 0 0 6.5 17z" stroke="#111" stroke-width="2" stroke-linejoin="round"/></svg>';
+    }
+    if (code === 45 || code === 48) {
+      // 雾
+      return base + '<path class="w-stroke" d="M4 9h16M3 13h18M5 17h14" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+      // 雨
+      return base + '<path class="w-stroke" d="M6.5 14h11a3.5 3.5 0 0 0 .5-6.9A5 5 0 0 0 8.3 6.2 3.5 3.5 0 0 0 6.5 14z" stroke="#111" stroke-width="2"/><path class="w-stroke" d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+    if (code >= 71 && code <= 77) {
+      // 雪
+      return base + '<path class="w-stroke" d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+    if (code >= 95) {
+      // 雷暴
+      return base + '<path class="w-stroke" d="M6.5 13h11a3.5 3.5 0 0 0 .5-6.9A5 5 0 0 0 8.3 5.2 3.5 3.5 0 0 0 6.5 13z" stroke="#111" stroke-width="2"/><path class="w-fill" d="M13 13l-3 5h3l-1 4 4-6h-3l1-3z" fill="#111"/></svg>';
+    }
+    return '';
   }
 
   // 获取天气数据
@@ -255,9 +297,9 @@
           var cur = data.current;
           var temp = Math.round(cur.temperature_2m);
           var hum = Math.round(cur.relative_humidity_2m);
-          var label = getWeatherLabel(cur.weather_code);
+          var icon = getWeatherIcon(cur.weather_code);
           document.getElementById('weather').innerHTML =
-            label + ' ' + temp + '°C  ·  ' + hum + '%';
+            icon + temp + '°C  ·  ' + hum + '%';
         } catch (e) {}
       }
     };
