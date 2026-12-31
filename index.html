@@ -225,6 +225,17 @@
     top: -2px;
   }
 
+  /* 隐藏保活像素点 */
+  #keepalive-pixel {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0.01;
+    pointer-events: none;
+  }
+
   /* ===== 反色清残影样式（深色模式下闪烁为白底） ===== */
   .inverted {
     background-color: #ffffff !important;
@@ -311,6 +322,9 @@
       <div id="weather">--°C  ·  ---</div>
     </div>
   </div>
+
+  <!-- 防休眠保活节点 -->
+  <div id="keepalive-pixel"></div>
 
 <script>
   var LAT = 23.1291;
@@ -467,9 +481,62 @@
     xhr.send();
   }
 
+  /* ===== 防休眠保活模块（兼容老内核 + 新内核 Wake Lock） ===== */
+  var wakeLockRef = null;
+  var keepAliveToggle = false;
+
+  function requestScreenWakeLock() {
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').then(function(lock) {
+          wakeLockRef = lock;
+          wakeLockRef.addEventListener('release', function() {
+            wakeLockRef = null;
+          });
+        }).catch(function() {});
+      }
+    } catch (e) {}
+  }
+
+  function keepAlivePulse() {
+    // 1. 尝试重新申请 Wake Lock
+    if (!wakeLockRef) {
+      requestScreenWakeLock();
+    }
+
+    // 2. 轻微 DOM 与滚动扰动，模拟活动防止空闲超时
+    try {
+      var px = document.getElementById('keepalive-pixel');
+      if (px) {
+        keepAliveToggle = !keepAliveToggle;
+        px.style.backgroundColor = keepAliveToggle ? '#010101' : '#000000';
+        px.setAttribute('data-ka', keepAliveToggle ? '1' : '0');
+      }
+      window.scrollTo(0, keepAliveToggle ? 1 : 0);
+      setTimeout(function() {
+        window.scrollTo(0, 0);
+      }, 100);
+    } catch (e) {}
+  }
+
+  // 页面回到前台时重新触发保活
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') {
+      requestScreenWakeLock();
+    }
+  });
+
+  // 首次用户点击页面任意位置时也尝试激活 Wake Lock（部分浏览器要求用户手势）
+  document.addEventListener('click', function() {
+    if (!wakeLockRef) {
+      requestScreenWakeLock();
+    }
+  }, false);
+
   applyState(false);
   updateClock();
   updateWeather();
+  requestScreenWakeLock();
 
   var now = new Date();
   var delay = (60 - now.getSeconds()) * 1000;
@@ -478,6 +545,9 @@
     setInterval(updateClock, 60000);
   }, delay);
 
+  // 每 4 分钟执行一次保活脉冲
+  setInterval(keepAlivePulse, 240000);
+  // 每 30 分钟更新一次天气
   setInterval(updateWeather, 1800000);
 </script>
 </body>
