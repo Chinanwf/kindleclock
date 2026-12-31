@@ -15,61 +15,167 @@
     font-family: "Helvetica Neue", Arial, sans-serif;
     overflow: hidden;
   }
+
   .container {
     position: absolute;
-    top: 50%;
+    top: 52%;
     left: 50%;
-    width: 90%;
+    width: 92%;
     text-align: center;
     -webkit-transform: translate(-50%, -50%);
     transform: translate(-50%, -50%);
   }
-  #date {
+
+  /* ===== 版本 1：极简大字版 ===== */
+  .theme-minimal #date {
     font-size: 30px;
     font-weight: bold;
     letter-spacing: 3px;
     color: #333333;
     margin-bottom: 10px;
   }
-  #time {
+  .theme-minimal .clock-wrapper {
     font-size: 165px;
     font-weight: bold;
     line-height: 0.95;
     letter-spacing: -4px;
+    white-space: nowrap;
   }
-  .divider {
+  .theme-minimal .flip-card,
+  .theme-minimal .colon {
+    display: inline;
+  }
+  .theme-minimal .divider {
     width: 45%;
     height: 3px;
     background-color: #000000;
     margin: 30px auto;
   }
-  #weather {
+  .theme-minimal #weather {
     font-size: 34px;
     font-weight: bold;
     letter-spacing: 2px;
     color: #222222;
   }
-  /* 反色清残影样式 */
+
+  /* ===== 版本 2：复古翻页钟版 ===== */
+  .theme-flip #date {
+    font-size: 26px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    color: #222222;
+    margin-bottom: 25px;
+    text-transform: uppercase;
+  }
+  .theme-flip .clock-wrapper {
+    display: inline-block;
+    white-space: nowrap;
+    margin-bottom: 25px;
+  }
+  .theme-flip .flip-card {
+    display: inline-block;
+    width: 210px;
+    height: 240px;
+    background-color: #1a1a1a;
+    color: #ffffff;
+    font-size: 145px;
+    font-weight: 800;
+    line-height: 235px;
+    border-radius: 20px;
+    position: relative;
+    vertical-align: middle;
+  }
+  .theme-flip .flip-card::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 2px;
+    background-color: #2c2c2c;
+    border-top: 1px solid #000000;
+    border-bottom: 1px solid #333333;
+  }
+  .theme-flip .colon {
+    display: inline-block;
+    font-size: 90px;
+    font-weight: bold;
+    color: #1a1a1a;
+    margin: 0 10px;
+    line-height: 240px;
+    vertical-align: middle;
+  }
+  .theme-flip .divider {
+    width: 35%;
+    height: 2px;
+    background-color: #dddddd;
+    margin: 20px auto;
+  }
+  .theme-flip #weather {
+    font-size: 28px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #333333;
+  }
+
+  /* ===== 右下角极简切换按钮 ===== */
+  #switch-btn {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    padding: 8px 14px;
+    font-size: 16px;
+    font-weight: bold;
+    color: #666666;
+    background-color: transparent;
+    border: 1px solid #cccccc;
+    border-radius: 20px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ===== 反色清残影样式（整点/半点闪刷） ===== */
   .inverted {
     background-color: #000000 !important;
     color: #ffffff !important;
   }
   .inverted #date,
-  .inverted #weather {
-    color: #dddddd !important;
+  .inverted #weather,
+  .inverted .colon {
+    color: #ffffff !important;
   }
   .inverted .divider {
     background-color: #ffffff !important;
   }
+  .theme-flip.inverted .flip-card {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+  .theme-flip.inverted .flip-card::after {
+    background-color: #cccccc !important;
+    border-top: 1px solid #ffffff;
+    border-bottom: 1px solid #bbbbbb;
+  }
+  .inverted #switch-btn {
+    color: #aaaaaa !important;
+    border-color: #666666 !important;
+  }
 </style>
 </head>
-<body>
+<body class="theme-flip">
   <div class="container">
     <div id="date">---, --- --</div>
-    <div id="time">00:00</div>
+    <div class="clock-wrapper">
+      <div id="hour" class="flip-card">00</div>
+      <div class="colon">:</div>
+      <div id="minute" class="flip-card">00</div>
+    </div>
     <div class="divider"></div>
     <div id="weather">--°C  ·  ---</div>
   </div>
+
+  <!-- 切换按钮 -->
+  <button id="switch-btn" onclick="toggleTheme()">切换风格</button>
 
 <script>
   // ===== 城市经纬度配置（默认：广州） =====
@@ -79,36 +185,58 @@
   var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
+  // 读取并恢复上次选中的风格（默认翻页钟版）
+  var currentTheme = 'theme-flip';
+  try {
+    var saved = localStorage.getItem('kindle_clock_theme');
+    if (saved === 'theme-minimal' || saved === 'theme-flip') {
+      currentTheme = saved;
+    }
+  } catch (e) {}
+
+  function applyTheme(theme, isInverted) {
+    document.body.className = isInverted ? (theme + ' inverted') : theme;
+  }
+
+  function toggleTheme() {
+    currentTheme = (currentTheme === 'theme-flip') ? 'theme-minimal' : 'theme-flip';
+    applyTheme(currentTheme, false);
+    try {
+      localStorage.setItem('kindle_clock_theme', currentTheme);
+    } catch (e) {}
+  }
+
   function pad(n) {
     return n < 10 ? '0' + n : '' + n;
   }
 
-  // 更新时间与日期（纯本地系统时间，不耗流量）
+  // 更新时钟与日期
   function updateClock() {
     var now = new Date();
     var h = pad(now.getHours());
     var m = pad(now.getMinutes());
     var dateStr = DAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + pad(now.getDate());
 
-    document.getElementById('time').innerHTML = h + ':' + m;
+    document.getElementById('hour').innerHTML = h;
+    document.getElementById('minute').innerHTML = m;
     document.getElementById('date').innerHTML = dateStr;
 
     // 防残影：每逢整点或半点，短暂反色黑白闪刷 2 秒钟
     if (now.getMinutes() === 0 || now.getMinutes() === 30) {
-      document.body.className = 'inverted';
+      applyTheme(currentTheme, true);
       setTimeout(function() {
-        document.body.className = '';
+        applyTheme(currentTheme, false);
       }, 2000);
     }
   }
 
-  // 将 Open-Meteo 天气代码转为高兼容性黑白气象符号
+  // 天气符号转换
   function getWeatherLabel(code) {
     if (code === 0) return '☀';                  // 晴
-    if (code === 1 || code === 2) return '⛅';   // 多云/局部多云
+    if (code === 1 || code === 2) return '⛅';   // 多云
     if (code === 3) return '☁';                  // 阴
-    if (code === 45 || code === 48) return '≡';  // 雾（高兼容性符号）
-    if (code >= 51 && code <= 57) return '☂';    // 毛毛雨
+    if (code === 45 || code === 48) return '≡';  // 雾
+    if (code >= 51 && code <= 57) return '☂';    // 细雨
     if (code >= 61 && code <= 67) return '☔';   // 雨
     if (code >= 71 && code <= 77) return '❄';    // 雪
     if (code >= 80 && code <= 82) return '☔';   // 阵雨
@@ -116,7 +244,7 @@
     return '?';
   }
 
-  // 获取天气数据（每 30 分钟联网请求一次）
+  // 获取天气数据
   function updateWeather() {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT +
               '&longitude=' + LON +
@@ -134,19 +262,18 @@
           var label = getWeatherLabel(cur.weather_code);
           document.getElementById('weather').innerHTML =
             label + ' ' + temp + '°C  ·  ' + hum + '%';
-        } catch (e) {
-          // 解析失败时保持原显示，不破坏界面
-        }
+        } catch (e) {}
       }
     };
     xhr.send();
   }
 
   // 初始化
+  applyTheme(currentTheme, false);
   updateClock();
   updateWeather();
 
-  // 对齐到下一分钟 0 秒开始走时
+  // 对齐到下一分钟 0 秒
   var now = new Date();
   var delay = (60 - now.getSeconds()) * 1000;
   setTimeout(function() {
@@ -154,7 +281,7 @@
     setInterval(updateClock, 60000);
   }, delay);
 
-  // 每 30 分钟刷新一次天气（1800000 毫秒）
+  // 每 30 分钟刷新天气
   setInterval(updateWeather, 1800000);
 </script>
 </body>
