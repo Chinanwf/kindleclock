@@ -16,9 +16,76 @@
     overflow: hidden;
   }
 
+  /* ===== 顶部一体化控制面板（视觉融合浏览器顶栏） ===== */
+  .top-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 54px;
+    border-bottom: 2px solid #1a1a1a;
+    background-color: #f4f4f4; /* 极浅灰底，与 Kindle 顶栏形成工业风双层表头 */
+    display: -webkit-flex;
+    display: flex;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+    -webkit-align-items: center;
+    align-items: center;
+    padding: 0 20px;
+    box-sizing: border-box;
+    z-index: 10;
+  }
+  .panel-left {
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #222222;
+    text-transform: uppercase;
+  }
+  .panel-left .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background-color: #111111;
+    border-radius: 50%;
+    margin-right: 8px;
+    vertical-align: middle;
+    position: relative;
+    top: -1px;
+  }
+  .panel-right {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+  }
+  .p-btn {
+    background: transparent;
+    border: 1.5px solid #333333;
+    border-radius: 6px;
+    color: #111111;
+    font-size: 14px;
+    font-weight: bold;
+    padding: 5px 12px;
+    margin-left: 10px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ===== 主体时钟区域（自动避开顶部控制栏） ===== */
+  .stage {
+    position: fixed;
+    top: 54px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+  }
+
   .container {
     position: absolute;
-    top: 52%;
+    top: 48%;
     left: 50%;
     width: 92%;
     text-align: center;
@@ -26,7 +93,14 @@
     transform: translate(-50%, -50%);
   }
 
-  /* 隐藏切换热区 */
+  /* 横屏旋转模式（通过顶部按钮一键切换） */
+  body.landscape .container {
+    width: 88vh;
+    top: 50%;
+    -webkit-transform: translate(-50%, -50%) rotate(90deg);
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+
   .colon {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -150,15 +224,27 @@
     top: -2px;
   }
 
-  /* ===== 反色清残影样式（整点/半点闪刷） ===== */
+  /* ===== 反色清残影样式（整点/半点闪刷 & 手动清屏） ===== */
   .inverted {
     background-color: #000000 !important;
     color: #ffffff !important;
   }
+  .inverted .top-panel {
+    background-color: #1a1a1a !important;
+    border-bottom-color: #ffffff !important;
+  }
+  .inverted .panel-left,
   .inverted #date,
   .inverted #weather,
   .inverted .colon {
     color: #ffffff !important;
+  }
+  .inverted .panel-left .dot {
+    background-color: #ffffff !important;
+  }
+  .inverted .p-btn {
+    color: #ffffff !important;
+    border-color: #ffffff !important;
   }
   .inverted .divider {
     background-color: #ffffff !important;
@@ -181,108 +267,137 @@
 </style>
 </head>
 <body class="theme-flip">
-  <div class="container">
-    <div id="date">---, --- --</div>
-    <div class="clock-wrapper"><div id="hour" class="flip-card">00</div><div class="colon" onclick="toggleTheme()">:</div><div id="minute" class="flip-card">00</div></div>
-    <div class="divider"></div>
-    <div id="weather">--°C  ·  ---</div>
+
+  <!-- 顶部一体化控制面板 -->
+  <div class="top-panel">
+    <div class="panel-left">
+      <span class="dot"></span>GZ · UTC+8
+    </div>
+    <div class="panel-right">
+      <button class="p-btn" onclick="manualRefresh()">清残影</button>
+      <button class="p-btn" id="btn-orient" onclick="toggleOrientation()">横屏</button>
+      <button class="p-btn" id="btn-theme" onclick="toggleTheme()">极简</button>
+    </div>
+  </div>
+
+  <!-- 时钟主舞台 -->
+  <div class="stage">
+    <div class="container">
+      <div id="date">---, --- --</div>
+      <div class="clock-wrapper"><div id="hour" class="flip-card">00</div><div class="colon" onclick="toggleTheme()">:</div><div id="minute" class="flip-card">00</div></div>
+      <div class="divider"></div>
+      <div id="weather">--°C  ·  ---</div>
+    </div>
   </div>
 
 <script>
-  // ===== 城市经纬度配置（默认：广州） =====
   var LAT = 23.1291;
   var LON = 113.2644;
 
   var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-  // 读取并恢复上次选中的风格（默认翻页钟版）
   var currentTheme = 'theme-flip';
+  var isLandscape = false;
+
+  // 读取本地记忆
   try {
-    var saved = localStorage.getItem('kindle_clock_theme');
-    if (saved === 'theme-minimal' || saved === 'theme-flip') {
-      currentTheme = saved;
+    var savedTheme = localStorage.getItem('kindle_clock_theme');
+    if (savedTheme === 'theme-minimal' || savedTheme === 'theme-flip') {
+      currentTheme = savedTheme;
+    }
+    if (localStorage.getItem('kindle_clock_landscape') === '1') {
+      isLandscape = true;
     }
   } catch (e) {}
 
-  function applyTheme(theme, isInverted) {
-    document.body.className = isInverted ? (theme + ' inverted') : theme;
+  function applyState(isInverted) {
+    var cls = currentTheme;
+    if (isLandscape) cls += ' landscape';
+    if (isInverted) cls += ' inverted';
+    document.body.className = cls;
+
+    document.getElementById('btn-theme').innerHTML = (currentTheme === 'theme-flip') ? '极简' : '翻页';
+    document.getElementById('btn-orient').innerHTML = isLandscape ? '竖屏' : '横屏';
   }
 
   function toggleTheme() {
     currentTheme = (currentTheme === 'theme-flip') ? 'theme-minimal' : 'theme-flip';
-    applyTheme(currentTheme, false);
+    applyState(false);
     try {
       localStorage.setItem('kindle_clock_theme', currentTheme);
     } catch (e) {}
+  }
+
+  function toggleOrientation() {
+    isLandscape = !isLandscape;
+    applyState(false);
+    try {
+      localStorage.setItem('kindle_clock_landscape', isLandscape ? '1' : '0');
+    } catch (e) {}
+  }
+
+  // 手动一键清残影（闪黑 1.5 秒）
+  function manualRefresh() {
+    applyState(true);
+    setTimeout(function() {
+      applyState(false);
+    }, 1500);
   }
 
   function pad(n) {
     return n < 10 ? '0' + n : '' + n;
   }
 
-  // 强制获取北京时间（UTC+8），避免 Kindle 时区错误
+  // 强制获取北京时间（UTC+8）
   function getBeijingDate() {
     var now = new Date();
     var utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
     return new Date(utcMs + (8 * 3600000));
   }
 
-  // 更新时钟与日期
   function updateClock() {
     var bj = getBeijingDate();
-    var h = pad(bj.getHours());
-    var m = pad(bj.getMinutes());
-    var dateStr = DAYS[bj.getDay()] + ', ' + MONTHS[bj.getMonth()] + ' ' + pad(bj.getDate());
+    document.getElementById('hour').innerHTML = pad(bj.getHours());
+    document.getElementById('minute').innerHTML = pad(bj.getMinutes());
+    document.getElementById('date').innerHTML =
+      DAYS[bj.getDay()] + ', ' + MONTHS[bj.getMonth()] + ' ' + pad(bj.getDate());
 
-    document.getElementById('hour').innerHTML = h;
-    document.getElementById('minute').innerHTML = m;
-    document.getElementById('date').innerHTML = dateStr;
-
-    // 防残影：每逢整点或半点，短暂反色黑白闪刷 2 秒钟
+    // 整点或半点自动反色清残影
     if (bj.getMinutes() === 0 || bj.getMinutes() === 30) {
-      applyTheme(currentTheme, true);
+      applyState(true);
       setTimeout(function() {
-        applyTheme(currentTheme, false);
+        applyState(false);
       }, 2000);
     }
   }
 
-  // 100% 兼容 Kindle 的黑白 SVG 天气图标
   function getWeatherIcon(code) {
     var base = '<svg class="w-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none">';
     if (code === 0) {
-      // 晴
       return base + '<circle class="w-stroke" cx="12" cy="12" r="4.5" stroke="#111" stroke-width="2"/><path class="w-stroke" d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
     }
     if (code === 1 || code === 2) {
-      // 多云
       return base + '<circle class="w-stroke" cx="9" cy="8" r="3" stroke="#111" stroke-width="1.8"/><path class="w-stroke" d="M7.5 18h9a3.5 3.5 0 0 0 .5-6.9A4.5 4.5 0 0 0 8.5 12a3 3 0 0 0-1 6z" stroke="#111" stroke-width="2" fill="#fff"/></svg>';
     }
     if (code === 3) {
-      // 阴
       return base + '<path class="w-stroke" d="M6.5 17h11a3.5 3.5 0 0 0 .5-6.9A5 5 0 0 0 8.3 9.2 3.5 3.5 0 0 0 6.5 17z" stroke="#111" stroke-width="2" stroke-linejoin="round"/></svg>';
     }
     if (code === 45 || code === 48) {
-      // 雾
       return base + '<path class="w-stroke" d="M4 9h16M3 13h18M5 17h14" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
     }
     if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
-      // 雨
       return base + '<path class="w-stroke" d="M6.5 14h11a3.5 3.5 0 0 0 .5-6.9A5 5 0 0 0 8.3 6.2 3.5 3.5 0 0 0 6.5 14z" stroke="#111" stroke-width="2"/><path class="w-stroke" d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
     }
     if (code >= 71 && code <= 77) {
-      // 雪
       return base + '<path class="w-stroke" d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>';
     }
     if (code >= 95) {
-      // 雷暴
       return base + '<path class="w-stroke" d="M6.5 13h11a3.5 3.5 0 0 0 .5-6.9A5 5 0 0 0 8.3 5.2 3.5 3.5 0 0 0 6.5 13z" stroke="#111" stroke-width="2"/><path class="w-fill" d="M13 13l-3 5h3l-1 4 4-6h-3l1-3z" fill="#111"/></svg>';
     }
     return '';
   }
 
-  // 获取天气数据
   function updateWeather() {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT +
               '&longitude=' + LON +
@@ -306,12 +421,10 @@
     xhr.send();
   }
 
-  // 初始化
-  applyTheme(currentTheme, false);
+  applyState(false);
   updateClock();
   updateWeather();
 
-  // 对齐到下一分钟 0 秒
   var now = new Date();
   var delay = (60 - now.getSeconds()) * 1000;
   setTimeout(function() {
@@ -319,7 +432,6 @@
     setInterval(updateClock, 60000);
   }, delay);
 
-  // 每 30 分钟刷新天气
   setInterval(updateWeather, 1800000);
 </script>
 </body>
