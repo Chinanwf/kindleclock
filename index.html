@@ -26,7 +26,15 @@
     transform: translate(-50%, -50%);
   }
 
-  /* ===== 版本 1：极简大字版 ===== */
+  /* 隐藏切换热区：扩大冒号的点击面积，防止在 Kindle 上点不准 */
+  .colon {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* ===== 版本 1：极简大字版（绝对居中优化） ===== */
   .theme-minimal #date {
     font-size: 30px;
     font-weight: bold;
@@ -35,15 +43,28 @@
     margin-bottom: 10px;
   }
   .theme-minimal .clock-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
     font-size: 165px;
     font-weight: bold;
     line-height: 0.95;
     letter-spacing: -4px;
     white-space: nowrap;
   }
-  .theme-minimal .flip-card,
+  .theme-minimal #hour {
+    flex: 1;
+    text-align: right;
+  }
+  .theme-minimal #minute {
+    flex: 1;
+    text-align: left;
+  }
   .theme-minimal .colon {
-    display: inline;
+    display: inline-block;
+    padding: 0 14px;
+    position: relative;
+    top: -12px; /* 往上微调，让冒号视觉上垂直居中 */
   }
   .theme-minimal .divider {
     width: 45%;
@@ -101,9 +122,11 @@
     font-size: 90px;
     font-weight: bold;
     color: #1a1a1a;
-    margin: 0 10px;
+    padding: 0 22px;
     line-height: 240px;
     vertical-align: middle;
+    position: relative;
+    top: -6px;
   }
   .theme-flip .divider {
     width: 35%;
@@ -116,22 +139,6 @@
     font-weight: bold;
     letter-spacing: 2px;
     color: #333333;
-  }
-
-  /* ===== 右下角极简切换按钮 ===== */
-  #switch-btn {
-    position: fixed;
-    right: 18px;
-    bottom: 18px;
-    padding: 8px 14px;
-    font-size: 16px;
-    font-weight: bold;
-    color: #666666;
-    background-color: transparent;
-    border: 1px solid #cccccc;
-    border-radius: 20px;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
 
   /* ===== 反色清残影样式（整点/半点闪刷） ===== */
@@ -156,26 +163,15 @@
     border-top: 1px solid #ffffff;
     border-bottom: 1px solid #bbbbbb;
   }
-  .inverted #switch-btn {
-    color: #aaaaaa !important;
-    border-color: #666666 !important;
-  }
 </style>
 </head>
 <body class="theme-flip">
   <div class="container">
     <div id="date">---, --- --</div>
-    <div class="clock-wrapper">
-      <div id="hour" class="flip-card">00</div>
-      <div class="colon">:</div>
-      <div id="minute" class="flip-card">00</div>
-    </div>
+    <div class="clock-wrapper"><div id="hour" class="flip-card">00</div><div class="colon" onclick="toggleTheme()">:</div><div id="minute" class="flip-card">00</div></div>
     <div class="divider"></div>
     <div id="weather">--°C  ·  ---</div>
   </div>
-
-  <!-- 切换按钮 -->
-  <button id="switch-btn" onclick="toggleTheme()">切换风格</button>
 
 <script>
   // ===== 城市经纬度配置（默认：广州） =====
@@ -232,15 +228,15 @@
 
   // 天气符号转换
   function getWeatherLabel(code) {
-    if (code === 0) return '☀';                  // 晴
-    if (code === 1 || code === 2) return '⛅';   // 多云
-    if (code === 3) return '☁';                  // 阴
-    if (code === 45 || code === 48) return '≡';  // 雾
-    if (code >= 51 && code <= 57) return '☂';    // 细雨
-    if (code >= 61 && code <= 67) return '☔';   // 雨
-    if (code >= 71 && code <= 77) return '❄';    // 雪
-    if (code >= 80 && code <= 82) return '☔';   // 阵雨
-    if (code >= 95) return '⚡';                 // 雷暴
+    if (code === 0) return '☀';
+    if (code === 1 || code === 2) return '⛅';
+    if (code === 3) return '☁';
+    if (code === 45 || code === 48) return '≡';
+    if (code >= 51 && code <= 57) return '☂';
+    if (code >= 61 && code <= 67) return '☔';
+    if (code >= 71 && code <= 77) return '❄';
+    if (code >= 80 && code <= 82) return '☔';
+    if (code >= 95) return '⚡';
     return '?';
   }
 
